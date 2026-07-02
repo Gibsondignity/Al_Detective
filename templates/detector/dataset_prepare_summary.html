@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h5 class="fw-bold mb-1">Prepared Dataset Summary</h5>
+      <p class="text-secondary mb-0">Generated sample metadata for binary intrusion classification.</p>
+    </div>
+    <a href="{% url 'dataset_prepare' %}" class="btn btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Prepare Again</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <p class="text-secondary mb-1">Rows</p>
+        <h4 class="fw-bold mb-0">{{ summary.rows }}</h4>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <p class="text-secondary mb-1">Features</p>
+        <h4 class="fw-bold mb-0">{{ summary.features }}</h4>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <p class="text-secondary mb-1">Normal</p>
+        <h4 class="fw-bold text-success mb-0">{{ summary.normal_count }}</h4>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <p class="text-secondary mb-1">Suspicious</p>
+        <h4 class="fw-bold text-danger mb-0">{{ summary.suspicious_count }}</h4>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-4 pb-0">
+        <h6 class="fw-bold mb-0">Prepared Dataset Details</h6>
+      </div>
+      <div class="card-body">
+        <p><strong>Prepared File:</strong> {{ summary.prepared_file_path }}</p>
+        <p><strong>Preparation Date:</strong> {{ summary.prepared_at }}</p>
+        <p class="fw-semibold mb-2">Selected Source Files</p>
+        <ul class="list-group list-group-flush">
+          {% for src in summary.source_files %}
+          <li class="list-group-item px-0">{{ src }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-4 pb-0">
+        <h6 class="fw-bold mb-0">Normal vs Suspicious</h6>
+      </div>
+      <div class="card-body">
+        <canvas id="preparedDistributionChart" height="230"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const preparedCtx = document.getElementById('preparedDistributionChart');
+  if (preparedCtx) {
+    new Chart(preparedCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Normal', 'Suspicious / Attack'],
+        datasets: [{
+          data: [{{ summary.normal_count }}, {{ summary.suspicious_count }}],
+          backgroundColor: ['#198754', '#dc3545'],
+          borderWidth: 0,
+        }],
+      },
+      options: {
+        plugins: {
+          legend: { position: 'bottom' }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

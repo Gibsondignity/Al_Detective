@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% load detector_extras %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+	<div class="col-lg-8">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<h5 class="fw-bold mb-1">Model Training Console</h5>
+				<p class="text-secondary mb-0">Train Decision Tree, Random Forest, and Logistic Regression using the prepared dataset sample.</p>
+			</div>
+		</div>
+	</div>
+	<div class="col-lg-4">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body d-grid gap-2">
+				{% if request.user.is_staff %}
+				<form method="post">
+					{% csrf_token %}
+					<button type="submit" class="btn btn-primary w-100"><i class="bi bi-play-circle"></i> Train All Models</button>
+				</form>
+				{% else %}
+				<button type="button" class="btn btn-secondary w-100" disabled>Admin Access Required</button>
+				{% endif %}
+				<a href="{% url 'model_performance' %}" class="btn btn-outline-primary"><i class="bi bi-graph-up"></i> View Performance</a>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="row g-3 mb-4">
+	<div class="col-md-3">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<p class="text-secondary mb-1">Prepared Rows</p>
+				<h4 class="fw-bold mb-0">{{ prepared_summary.rows|default:'-' }}</h4>
+			</div>
+		</div>
+	</div>
+	<div class="col-md-3">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<p class="text-secondary mb-1">Prepared Features</p>
+				<h4 class="fw-bold mb-0">{{ prepared_summary.features|default:'-' }}</h4>
+			</div>
+		</div>
+	</div>
+	<div class="col-md-3">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<p class="text-secondary mb-1">Normal</p>
+				<h4 class="fw-bold text-success mb-0">{{ prepared_summary.normal_count|default:'-' }}</h4>
+			</div>
+		</div>
+	</div>
+	<div class="col-md-3">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<p class="text-secondary mb-1">Suspicious</p>
+				<h4 class="fw-bold text-danger mb-0">{{ prepared_summary.suspicious_count|default:'-' }}</h4>
+			</div>
+		</div>
+	</div>
+</div>
+
+{% if not prepared_summary %}
+<div class="alert alert-warning border-0 shadow-sm">
+	Prepared dataset not found. Generate it first from Dataset Files -> Prepare Dataset.
+</div>
+{% endif %}
+
+<div class="row g-3">
+	{% for model in models %}
+	<div class="col-lg-4">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<div class="d-flex justify-content-between align-items-start mb-2">
+					<h6 class="fw-bold mb-0">{{ model.name }}</h6>
+					{% if model.is_active %}
+					<span class="badge text-bg-success">Active</span>
+					{% endif %}
+				</div>
+				<p class="text-secondary mb-2">Algorithm: {{ model.algorithm }}</p>
+				<p class="mb-2">
+					{% if model.status == 'trained' %}
+					<span class="badge text-bg-primary">Trained</span>
+					{% elif model.status == 'failed' %}
+					<span class="badge text-bg-danger">Failed</span>
+					{% elif model.status == 'training' %}
+					<span class="badge text-bg-warning">Training</span>
+					{% else %}
+					<span class="badge text-bg-secondary">Not Trained</span>
+					{% endif %}
+				</p>
+				{% with perf=latest_scores|get_item:model.id %}
+					{% if perf %}
+					<small class="text-secondary d-block">Accuracy: {{ perf.accuracy|floatformat:4 }}</small>
+					<small class="text-secondary d-block">Precision: {{ perf.precision|floatformat:4 }}</small>
+					<small class="text-secondary d-block">Recall: {{ perf.recall|floatformat:4 }}</small>
+					<small class="text-secondary d-block">F1: {{ perf.f1_score|floatformat:4 }}</small>
+					{% else %}
+					<small class="text-secondary">No performance record yet.</small>
+					{% endif %}
+				{% endwith %}
+				<small class="text-secondary d-block mt-2">Last trained: {{ model.trained_at|date:'Y-m-d H:i'|default:'-' }}</small>
+			</div>
+		</div>
+	</div>
+	{% empty %}
+	<div class="col-12">
+		<div class="card border-0 shadow-sm">
+			<div class="card-body text-secondary">No model records found yet. Use Train All Models to initialize them.</div>
+		</div>
+	</div>
+	{% endfor %}
+</div>
+{% endblock %}

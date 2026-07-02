@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="card border-0 shadow-sm mb-4 print-toolbar no-print">
+	<div class="card-body d-flex justify-content-between align-items-center">
+		<div>
+			<h5 class="fw-bold mb-1">Printable Report</h5>
+			<p class="text-secondary mb-0">Use browser print to save this page as PDF for final defense presentation.</p>
+		</div>
+		<div class="d-flex gap-2">
+			<a href="{% url 'reports' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back to Reports</a>
+			<button type="button" class="btn btn-dark" onclick="window.print()"><i class="bi bi-printer"></i> Print Report</button>
+		</div>
+	</div>
+</div>
+
+<section class="print-report-sheet">
+	<header class="mb-4">
+		<h3 class="fw-bold mb-1">Design and Implementation of an AI-Based Network Intrusion Detection System Using Machine Learning</h3>
+		<p class="mb-1"><strong>Report Type:</strong> Reports and Analytics Summary</p>
+		<p class="mb-1"><strong>Generated At:</strong> {{ generated_at|date:'Y-m-d H:i:s' }}</p>
+		<p class="mb-0"><strong>Active Model:</strong> {{ active_model.name|default:'None selected' }}</p>
+	</header>
+
+	<div class="row g-3 mb-4">
+		<div class="col-md-4"><div class="print-stat"><span>Total Predictions</span><strong>{{ total_predictions }}</strong></div></div>
+		<div class="col-md-4"><div class="print-stat"><span>Normal Predictions</span><strong class="text-success">{{ normal_predictions }}</strong></div></div>
+		<div class="col-md-4"><div class="print-stat"><span>Suspicious Predictions</span><strong class="text-danger">{{ suspicious_predictions }}</strong></div></div>
+	</div>
+
+	<h5 class="fw-bold mt-4">Model Performance Summary</h5>
+	{% if best_model_row %}
+	<p class="text-secondary">Best model by F1-score: <strong>{{ best_model_row.model.name }}</strong> ({{ best_model_row.performance.f1_score|floatformat:4 }}).</p>
+	{% endif %}
+	<div class="table-responsive mb-4">
+		<table class="table table-sm table-bordered align-middle">
+			<thead class="table-light">
+				<tr>
+					<th>Model</th>
+					<th>Algorithm</th>
+					<th>Accuracy</th>
+					<th>Precision</th>
+					<th>Recall</th>
+					<th>F1-Score</th>
+					<th>Active</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for row in model_rows %}
+				<tr>
+					<td>{{ row.model.name }}</td>
+					<td>{{ row.model.algorithm }}</td>
+					{% if row.performance %}
+					<td>{{ row.performance.accuracy|floatformat:4 }}</td>
+					<td>{{ row.performance.precision|floatformat:4 }}</td>
+					<td>{{ row.performance.recall|floatformat:4 }}</td>
+					<td>{{ row.performance.f1_score|floatformat:4 }}</td>
+					{% else %}
+					<td colspan="4" class="text-secondary">No metrics</td>
+					{% endif %}
+					<td>{% if row.model.is_active %}Yes{% else %}No{% endif %}</td>
+				</tr>
+				{% empty %}
+				<tr><td colspan="7" class="text-center">No model records available.</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+
+	<h5 class="fw-bold">Dataset Summary</h5>
+	<div class="table-responsive mb-4">
+		<table class="table table-sm table-bordered align-middle">
+			<thead class="table-light">
+				<tr>
+					<th>File</th>
+					<th>Size (Bytes)</th>
+					<th>Total</th>
+					<th>Benign</th>
+					<th>Attack</th>
+					<th>Status</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for file in dataset_files %}
+				<tr>
+					<td>{{ file.name }}</td>
+					<td>{{ file.file_size }}</td>
+					<td>{{ file.total_records }}</td>
+					<td>{{ file.benign_records }}</td>
+					<td>{{ file.attack_records }}</td>
+					<td>{{ file.get_status_display }}</td>
+				</tr>
+				{% empty %}
+				<tr><td colspan="6" class="text-center">No dataset files recorded.</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+
+	{% if prepared_summary %}
+	<div class="mb-4">
+		<h6 class="fw-bold">Prepared Dataset Details</h6>
+		<ul class="list-unstyled mb-0">
+			<li><strong>Path:</strong> {{ prepared_summary.prepared_file_path }}</li>
+			<li><strong>Rows:</strong> {{ prepared_summary.rows }}</li>
+			<li><strong>Features:</strong> {{ prepared_summary.features }}</li>
+			<li><strong>Normal Count:</strong> {{ prepared_summary.normal_count }}</li>
+			<li><strong>Suspicious Count:</strong> {{ prepared_summary.suspicious_count }}</li>
+			<li><strong>Prepared At:</strong> {{ prepared_summary.prepared_at_dt|date:'Y-m-d H:i'|default:prepared_summary.prepared_at }}</li>
+		</ul>
+	</div>
+	{% endif %}
+
+	<h5 class="fw-bold">Recent Prediction Records</h5>
+	<div class="table-responsive">
+		<table class="table table-sm table-bordered align-middle">
+			<thead class="table-light">
+				<tr>
+					<th>Date</th>
+					<th>User</th>
+					<th>Model</th>
+					<th>Label</th>
+					<th>Confidence</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for item in recent_predictions %}
+				<tr>
+					<td>{{ item.created_at|date:'Y-m-d H:i:s' }}</td>
+					<td>{{ item.user.username }}</td>
+					<td>{{ item.model.name|default:'N/A' }}</td>
+					<td>{{ item.predicted_label }}</td>
+					<td>{{ item.confidence_score|floatformat:2 }}%</td>
+				</tr>
+				{% empty %}
+				<tr><td colspan="5" class="text-center">No prediction records available.</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+	.print-report-sheet {
+		background: #fff;
+		border-radius: 12px;
+		padding: 1.5rem;
+		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+	}
+
+	.print-stat {
+		background: #f8fbff;
+		border: 1px solid #dbe6f7;
+		border-radius: 10px;
+		padding: 0.8rem;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	@media print {
+		.sidebar,
+		.topbar,
+		.no-print,
+		.print-toolbar {
+			display: none !important;
+		}
+
+		.main-content,
+		.content-wrapper {
+			padding: 0 !important;
+		}
+
+		.print-report-sheet {
+			box-shadow: none;
+			border-radius: 0;
+			padding: 0;
+		}
+
+		body {
+			background: #fff !important;
+		}
+	}
+</style>
+{% endblock %}

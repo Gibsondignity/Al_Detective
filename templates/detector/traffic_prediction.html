@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+{% load detector_extras %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+	<div class="col-lg-8">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<h5 class="fw-bold mb-1">Traffic Prediction</h5>
+				<p class="text-secondary mb-0">Submit a single network traffic record to classify as Normal or Suspicious/Attack using the active trained model.</p>
+			</div>
+		</div>
+	</div>
+	<div class="col-lg-4">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<h6 class="fw-bold mb-2">Active Model</h6>
+				{% if active_model %}
+				<p class="mb-1">{{ active_model.name }}</p>
+				<small class="text-secondary">{{ active_model.algorithm }}</small>
+				<div class="mt-2"><span class="badge text-bg-success">Ready</span></div>
+				{% else %}
+				<p class="text-secondary mb-2">No active model available. Train models first.</p>
+				<a href="{% url 'train_models' %}" class="btn btn-sm btn-outline-primary">Go to Train Models</a>
+				{% endif %}
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+	<div class="card-body p-4">
+		<form method="post">
+			{% csrf_token %}
+			<div class="row g-3">
+				{% for field in form_fields %}
+				<div class="col-lg-4 col-md-6">
+					<label class="form-label fw-semibold" for="{{ field.name }}">{{ field.label }}</label>
+					<div class="input-group">
+						<span class="input-group-text"><i class="bi bi-123"></i></span>
+						<input type="text" class="form-control" id="{{ field.name }}" name="{{ field.name }}" value="{{ request.POST|get_item:field.name }}" required>
+					</div>
+				</div>
+				{% endfor %}
+			</div>
+			<div class="mt-4 d-flex gap-2">
+				<button type="submit" class="btn btn-primary"><i class="bi bi-shield-check"></i> Run Prediction</button>
+				<button type="button" class="btn btn-outline-primary" id="loadSampleValues"><i class="bi bi-magic"></i> Load Sample Traffic Values</button>
+				<a href="{% url 'traffic_prediction' %}" class="btn btn-outline-secondary">Reset</a>
+			</div>
+		</form>
+	</div>
+</div>
+
+{% if result %}
+<div class="card border-0 shadow-sm mb-4">
+	<div class="card-body">
+		<h6 class="fw-bold mb-3">Prediction Result</h6>
+		{% if result.model_label == 'Normal' %}
+		<div class="alert alert-success border-0">
+			<strong><span class="badge text-bg-success me-2">Normal Traffic</span></strong>
+			The submitted traffic record is classified as normal.
+		</div>
+		{% else %}
+		<div class="alert alert-danger border-0">
+			<strong><span class="badge text-bg-danger me-2">Suspicious / Attack Traffic</span></strong>
+			The submitted traffic record is classified as suspicious or attack-related.
+		</div>
+		{% endif %}
+		<p class="mb-1"><strong>Model Used:</strong> {{ result.model_record.name }}</p>
+		<p class="mb-1"><strong>Prediction Time:</strong> {{ result.prediction.created_at|date:'Y-m-d H:i:s' }}</p>
+		<p class="mb-0"><strong>Confidence:</strong>
+			{% if result.confidence %}
+			{{ result.confidence|floatformat:2 }}%
+			{% else %}
+			Confidence score not available for this model.
+			{% endif %}
+		</p>
+	</div>
+</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm">
+	<div class="card-header bg-white border-0 pt-4 pb-0">
+		<h6 class="fw-bold mb-0">Recent Predictions</h6>
+	</div>
+	<div class="card-body">
+		<div class="table-responsive">
+			<table class="table align-middle">
+				<thead>
+					<tr>
+						<th>Date</th>
+						<th>Model</th>
+						<th>Label</th>
+						<th>Confidence</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for item in recent_predictions %}
+					<tr>
+						<td>{{ item.created_at|date:'Y-m-d H:i' }}</td>
+						<td>{{ item.model.name|default:'N/A' }}</td>
+						<td>
+							{% if item.predicted_label == 'Normal' %}
+							<span class="badge text-bg-success">Normal</span>
+							{% else %}
+							<span class="badge text-bg-danger">Suspicious / Attack</span>
+							{% endif %}
+						</td>
+						<td>{% if item.confidence_score %}{{ item.confidence_score|floatformat:2 }}%{% else %}-{% endif %}</td>
+					</tr>
+					{% empty %}
+					<tr>
+						<td colspan="4" class="text-center py-4 text-secondary">No prediction records yet.</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+	const sampleValues = {
+		{% for field_name, value in sample_values.items %}
+		'{{ field_name }}': '{{ value }}'{% if not forloop.last %},{% endif %}
+		{% endfor %}
+	};
+
+	const loadSampleButton = document.getElementById('loadSampleValues');
+	if (loadSampleButton) {
+		loadSampleButton.addEventListener('click', () => {
+			Object.keys(sampleValues).forEach((fieldName) => {
+				const input = document.querySelector(`input[name="${fieldName}"]`);
+				if (input) {
+					input.value = sampleValues[fieldName];
+				}
+			});
+		});
+	}
+</script>
+{% endblock %}

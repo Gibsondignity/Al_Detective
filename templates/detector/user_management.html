@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><p class="text-secondary mb-1">Total Users</p><h4 class="fw-bold mb-0">{{ total_users }}</h4></div></div></div>
+  <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><p class="text-secondary mb-1">Staff Users</p><h4 class="fw-bold mb-0">{{ staff_users }}</h4></div></div></div>
+  <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><p class="text-secondary mb-1">Active Users</p><h4 class="fw-bold mb-0">{{ active_users }}</h4></div></div></div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <h5 class="fw-bold mb-1">User Management</h5>
+      <p class="text-secondary mb-0">Admin-only overview of system users and access states.</p>
+    </div>
+    <button type="button" class="btn btn-primary" disabled><i class="bi bi-person-plus"></i> Add User</button>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Email</th>
+            <th>Full Name</th>
+            <th>Staff Status</th>
+            <th>Account Status</th>
+            <th>Last Login</th>
+            <th>Date Joined</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user_obj in users %}
+          <tr>
+            <td>{{ user_obj.username }}</td>
+            <td>{{ user_obj.email|default:'-' }}</td>
+            <td>{{ user_obj.get_full_name|default:'-' }}</td>
+            <td>{% if user_obj.is_staff %}<span class="badge text-bg-primary">Staff</span>{% else %}<span class="badge text-bg-light border">User</span>{% endif %}</td>
+            <td>{% if user_obj.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+            <td>{{ user_obj.last_login|date:'Y-m-d H:i'|default:'Never' }}</td>
+            <td>{{ user_obj.date_joined|date:'Y-m-d H:i' }}</td>
+            <td>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" disabled>Edit</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" disabled>Deactivate</button>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8" class="text-center py-4 text-secondary">No users found in the system.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

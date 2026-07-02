@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h5 class="fw-bold mb-1">Prepare Dataset Sample</h5>
+      <p class="text-secondary mb-0">Create a clean binary-classification dataset sample for model training in the next phase.</p>
+    </div>
+    <a href="{% url 'dataset_files' %}" class="btn btn-outline-primary"><i class="bi bi-arrow-left"></i> Back to Dataset Files</a>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-body p-4">
+    <form method="post">
+      {% csrf_token %}
+
+      <div class="mb-4">
+        <label class="form-label fw-semibold">Select Source CSV Files</label>
+        <div class="row g-2">
+          {% for file in files %}
+          <div class="col-md-6">
+            <label class="selection-card p-3 d-block">
+              <input class="form-check-input me-2" type="checkbox" name="selected_files" value="{{ file.name }}">
+              <span class="fw-semibold">{{ file.name }}</span>
+              <small class="d-block text-secondary">{{ file.file_size }} bytes | {{ file.total_records }} records</small>
+            </label>
+          </div>
+          {% empty %}
+          <p class="text-secondary">No scanned files available. Return to dataset scan page first.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+          <label class="form-label fw-semibold" for="maxRows">Maximum Rows Per File</label>
+          <input type="number" min="100" max="100000" value="5000" class="form-control" id="maxRows" name="max_rows_per_file">
+          <small class="text-secondary">This keeps preparation safe and lightweight.</small>
+        </div>
+        <div class="col-lg-6">
+          <label class="form-label fw-semibold" for="binaryMode">Classification Mode</label>
+          <select class="form-select mb-2" id="binaryMode" name="binary_mode">
+            <option value="binary" selected>Binary (Normal vs Suspicious/Attack)</option>
+          </select>
+          <div class="border rounded p-3 bg-light">
+            <span class="badge text-bg-success me-2">BENIGN -> Normal</span>
+            <span class="badge text-bg-danger">Others -> Suspicious / Attack</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-play-circle"></i> Prepare Dataset</button>
+        <a href="{% url 'dataset_prepare_summary' %}" class="btn btn-outline-dark"><i class="bi bi-file-earmark-bar-graph"></i> View Last Summary</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

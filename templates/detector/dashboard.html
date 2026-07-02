@@ -1,0 +1,349 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card card h-100 border-0 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <p class="text-secondary mb-1">Total Dataset Files</p>
+            <h3 class="fw-bold mb-0">{{ total_dataset_files }}</h3>
+          </div>
+          <i class="bi bi-folder2-open stat-icon text-primary"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card card h-100 border-0 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <p class="text-secondary mb-1">Prepared Dataset</p>
+            <h6 class="fw-bold mb-0">{% if prepared_summary %}Available{% else %}Missing{% endif %}</h6>
+          </div>
+          <i class="bi bi-database-check stat-icon {% if prepared_summary %}text-success{% else %}text-warning{% endif %}"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card card h-100 border-0 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <p class="text-secondary mb-1">Total Trained Models</p>
+            <h3 class="fw-bold mb-0">{{ total_models }}</h3>
+          </div>
+          <i class="bi bi-cpu stat-icon text-info"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card card h-100 border-0 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <p class="text-secondary mb-1">Active Model</p>
+            <h6 class="fw-bold mb-0">{{ active_model.name|default:'None selected' }}</h6>
+          </div>
+          <i class="bi bi-shield-check stat-icon {% if active_model %}text-success{% else %}text-secondary{% endif %}"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card card h-100 border-0 shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <p class="text-secondary mb-1">Total Predictions</p>
+            <h3 class="fw-bold mb-0">{{ total_predictions }}</h3>
+          </div>
+          <i class="bi bi-check-circle stat-icon text-success"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card card h-100 border-0 shadow-sm border border-danger-subtle">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <p class="text-secondary mb-1">Normal Predictions</p>
+            <h3 class="fw-bold mb-0 text-success">{{ normal_predictions }}</h3>
+          </div>
+          <i class="bi bi-check-circle stat-icon text-success"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <div class="stat-card card h-100 border-0 shadow-sm border border-danger-subtle">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <p class="text-secondary mb-1">Suspicious Detections</p>
+            <h3 class="fw-bold mb-0 text-danger">{{ suspicious_count }}</h3>
+          </div>
+          <i class="bi bi-exclamation-triangle stat-icon text-danger"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <h6 class="fw-bold mb-1">Active Model</h6>
+      {% if active_model %}
+      <p class="mb-0 text-secondary">{{ active_model.name }} ({{ active_model.algorithm }})</p>
+      {% else %}
+      <p class="mb-0 text-secondary">No active model selected yet. Train models to enable prediction workflows.</p>
+      {% endif %}
+    </div>
+    {% if active_model %}
+    <span class="badge text-bg-success px-3 py-2">Status: {{ active_model.status|title }}</span>
+    {% else %}
+    <span class="badge text-bg-secondary px-3 py-2">Awaiting Training</span>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-4 pb-0">
+        <h6 class="fw-bold mb-0">Recent Prediction Activity</h6>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Model</th>
+                <th>Label</th>
+                <th>Confidence</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in recent_predictions %}
+              <tr>
+                <td>{{ item.user.username }}</td>
+                <td>{{ item.model.name|default:'N/A' }}</td>
+                <td>
+                  {% if item.predicted_label == 'Normal' %}
+                    <span class="badge rounded-pill text-bg-success">Normal</span>
+                  {% else %}
+                    <span class="badge rounded-pill text-bg-danger">Suspicious/Attack</span>
+                  {% endif %}
+                </td>
+                <td>{{ item.confidence_score|floatformat:2 }}%</td>
+                <td>{{ item.created_at|date:'Y-m-d H:i' }}</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="5" class="text-center py-4 text-secondary">No prediction records yet. Run prediction after training in Phase 4.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-4 pb-0">
+        <h6 class="fw-bold mb-0">Quick Actions</h6>
+      </div>
+      <div class="card-body d-grid gap-2">
+        <a href="{% url 'train_models' %}" class="btn btn-primary"><i class="bi bi-cpu"></i> Train Model</a>
+        <a href="{% url 'traffic_prediction' %}" class="btn btn-outline-primary"><i class="bi bi-shield"></i> Run Prediction</a>
+        <a href="{% url 'batch_prediction' %}" class="btn btn-outline-primary"><i class="bi bi-collection"></i> Batch Prediction</a>
+        <a href="{% url 'detection_history' %}" class="btn btn-outline-secondary"><i class="bi bi-clock-history"></i> View History</a>
+        <a href="{% url 'reports' %}" class="btn btn-outline-dark"><i class="bi bi-file-earmark-text"></i> View Reports</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-4 pb-0">
+        <h6 class="fw-bold mb-0">System Status</h6>
+      </div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span>Dataset Folder</span>
+          {% if dataset_folder_exists %}<span class="badge text-bg-success">Available</span>{% else %}<span class="badge text-bg-warning">Missing</span>{% endif %}
+        </div>
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span>Prepared Dataset</span>
+          {% if prepared_summary %}<span class="badge text-bg-success">Available</span>{% else %}<span class="badge text-bg-warning">Missing</span>{% endif %}
+        </div>
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span>Model Artifact</span>
+          {% if artifact_status.model_file_exists %}<span class="badge text-bg-success">Available</span>{% else %}<span class="badge text-bg-warning">Missing</span>{% endif %}
+        </div>
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span>Preprocessor</span>
+          {% if artifact_status.preprocessor_exists %}<span class="badge text-bg-success">Available</span>{% else %}<span class="badge text-bg-warning">Missing</span>{% endif %}
+        </div>
+        <div class="d-flex justify-content-between align-items-center py-2">
+          <span>Reports Module</span>
+          {% if reports_available %}<span class="badge text-bg-success">Ready</span>{% else %}<span class="badge text-bg-secondary">Waiting for Data</span>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% if request.user.is_staff %}
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white border-0 pt-4 pb-0">
+        <h6 class="fw-bold mb-0">Defense Demo Checklist</h6>
+      </div>
+      <div class="card-body">
+        {% for item in demo_checklist %}
+        <div class="d-flex justify-content-between align-items-center py-2 {% if not forloop.last %}border-bottom{% endif %}">
+          <span>{{ item.label }}</span>
+          {% if item.ready %}
+          <span class="badge text-bg-success"><i class="bi bi-check-circle"></i> Ready</span>
+          {% else %}
+          <span class="badge text-bg-warning text-dark"><i class="bi bi-exclamation-circle"></i> Pending</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-0 pt-4 pb-0">
+        <h6 class="fw-bold mb-0">Traffic Distribution</h6>
+      </div>
+      <div class="card-body">
+        {% if total_predictions %}
+        <canvas id="trafficDistributionChart" height="230"></canvas>
+        {% else %}
+        <div class="text-center py-5 text-secondary"><i class="bi bi-pie-chart fs-2 d-block mb-2"></i>No prediction data available yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-0 pt-4 pb-0">
+        <h6 class="fw-bold mb-0">Model Performance Comparison</h6>
+      </div>
+      <div class="card-body">
+        {% if latest_performance %}
+        <canvas id="modelPerformanceChart" height="230"></canvas>
+        {% else %}
+        <div class="text-center py-5 text-secondary"><i class="bi bi-bar-chart fs-2 d-block mb-2"></i>No model performance records found.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-12">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white border-0 pt-4 pb-0">
+        <h6 class="fw-bold mb-0">Recent Suspicious Detections</h6>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>User</th>
+                <th>Model</th>
+                <th>Confidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in recent_suspicious %}
+              <tr>
+                <td>{{ item.created_at|date:'Y-m-d H:i' }}</td>
+                <td>{{ item.user.username }}</td>
+                <td>{{ item.model.name|default:'N/A' }}</td>
+                <td>{% if item.confidence_score %}{{ item.confidence_score|floatformat:2 }}%{% else %}-{% endif %}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-center text-secondary py-4">No suspicious detections recorded yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const trafficCtx = document.getElementById('trafficDistributionChart');
+  const normalPredictions = {{ total_predictions|default:0 }} - {{ suspicious_count|default:0 }};
+  const suspiciousPredictions = {{ suspicious_count|default:0 }};
+
+  if (trafficCtx) {
+    new Chart(trafficCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Normal Traffic', 'Suspicious/Attack'],
+        datasets: [{
+          data: [Math.max(normalPredictions, 0), suspiciousPredictions],
+          backgroundColor: ['#198754', '#dc3545'],
+          borderWidth: 0,
+        }]
+      },
+      options: {
+        plugins: {
+          legend: { position: 'bottom' }
+        }
+      }
+    });
+  }
+
+  const modelCtx = document.getElementById('modelPerformanceChart');
+  const modelLabels = [{% for perf in latest_performance %}'{{ perf.model.name|escapejs }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
+  const modelAccuracies = [{% for perf in latest_performance %}{{ perf.accuracy|floatformat:4 }}{% if not forloop.last %}, {% endif %}{% endfor %}].map(v => v * 100);
+
+  if (modelCtx) {
+    new Chart(modelCtx, {
+      type: 'bar',
+      data: {
+        labels: modelLabels.length ? modelLabels : ['No Trained Models'],
+        datasets: [{
+          label: 'Accuracy (%)',
+          data: modelLabels.length ? modelAccuracies : [0],
+          backgroundColor: modelLabels.length ? ['#0d6efd', '#198754', '#0dcaf0'] : ['#c4d3ee'],
+          borderRadius: 8,
+        }]
+      },
+      options: {
+        scales: {
+          y: {
+            beginAtZero: true,
+            suggestedMax: 100,
+          }
+        },
+        plugins: {
+          legend: { display: false }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

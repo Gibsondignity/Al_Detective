@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% load detector_extras %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+	<div class="col-lg-8">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<h5 class="fw-bold mb-1">Batch Prediction</h5>
+				<p class="text-secondary mb-0">Upload a CSV file and classify each row using the current active model. Output files are saved under media/predictions/.</p>
+			</div>
+		</div>
+	</div>
+	<div class="col-lg-4">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<h6 class="fw-bold mb-2">Active Model</h6>
+				{% if active_model %}
+				<p class="mb-1">{{ active_model.name }}</p>
+				<small class="text-secondary">{{ active_model.algorithm }}</small>
+				<div class="mt-2"><span class="badge text-bg-success">Ready</span></div>
+				{% else %}
+				<p class="text-secondary mb-2">No active model available. Train models first.</p>
+				<a href="{% url 'train_models' %}" class="btn btn-sm btn-outline-primary">Go to Train Models</a>
+				{% endif %}
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+	<div class="card-body p-4">
+		<div class="alert alert-info border-0">
+			<strong>Upload Guidance:</strong> Use CSV format only, ensure required feature columns are present, and keep file size under 20 MB for safe processing.
+		</div>
+		<form method="post" enctype="multipart/form-data">
+			{% csrf_token %}
+			<div class="mb-3">
+				<label class="form-label fw-semibold" for="batchFile">Upload CSV File</label>
+				<input type="file" class="form-control" id="batchFile" name="batch_file" accept=".csv" required>
+				<small class="text-secondary">CSV only. Recommended maximum rows: 50,000 for demo stability. Required feature columns must match the active model schema.</small>
+			</div>
+			<button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> Upload and Predict</button>
+		</form>
+	</div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+	<div class="card-header bg-white border-0 pt-4 pb-0">
+		<h6 class="fw-bold mb-0">Recent Batch Output Files</h6>
+	</div>
+	<div class="card-body">
+		<div class="table-responsive">
+			<table class="table align-middle">
+				<thead>
+					<tr>
+						<th>Output File</th>
+						<th>Generated At</th>
+						<th>Size</th>
+						<th>Download</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for output in recent_batch_outputs %}
+					<tr>
+						<td>{{ output.name }}</td>
+						<td>{{ output.modified_at|date:'Y-m-d H:i:s' }}</td>
+						<td>{{ output.size_mb }} MB</td>
+						<td><a class="btn btn-sm btn-outline-primary" href="{% url 'batch_prediction_download' output.name %}">Download</a></td>
+					</tr>
+					{% empty %}
+					<tr>
+						<td colspan="4" class="text-center py-4 text-secondary">No batch output files available yet.</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</div>
+</div>
+
+{% if batch_result %}
+<div class="row g-3 mb-4">
+	<div class="col-lg-7">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-body">
+				<h6 class="fw-bold mb-2">Batch Result Summary</h6>
+				<p class="mb-1"><strong>Input File:</strong> {{ batch_result.summary.input_filename }}</p>
+				<p class="mb-1"><strong>Total Rows:</strong> {{ batch_result.summary.rows }}</p>
+				<p class="mb-1"><strong>Normal:</strong> <span class="text-success">{{ batch_result.summary.normal_count }}</span></p>
+				<p class="mb-2"><strong>Suspicious:</strong> <span class="text-danger">{{ batch_result.summary.suspicious_count }}</span></p>
+				<a class="btn btn-outline-primary btn-sm" href="{% url 'batch_prediction_download' batch_result.download_filename %}">
+					<i class="bi bi-download"></i> Download Result CSV
+				</a>
+			</div>
+		</div>
+	</div>
+	<div class="col-lg-5">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-header bg-white border-0 pt-4 pb-0">
+				<h6 class="fw-bold mb-0">Normal vs Suspicious</h6>
+			</div>
+			<div class="card-body">
+				<canvas id="batchDistributionChart" height="220"></canvas>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="card border-0 shadow-sm">
+	<div class="card-header bg-white border-0 pt-4 pb-0">
+		<h6 class="fw-bold mb-0">Prediction Preview (First 20 Rows)</h6>
+	</div>
+	<div class="card-body">
+		<div class="table-responsive table-scroll-x">
+			<table class="table table-sm table-striped align-middle">
+				<thead>
+					<tr>
+						{% for col in batch_result.preview_columns %}
+						<th>{{ col }}</th>
+						{% endfor %}
+					</tr>
+				</thead>
+				<tbody>
+					{% for row in batch_result.preview_rows %}
+					<tr>
+						{% for col in batch_result.preview_columns %}
+						<td>{{ row|get_item:col }}</td>
+						{% endfor %}
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if batch_result %}
+<script>
+	const batchCtx = document.getElementById('batchDistributionChart');
+	if (batchCtx) {
+		new Chart(batchCtx, {
+			type: 'doughnut',
+			data: {
+				labels: ['Normal', 'Suspicious / Attack'],
+				datasets: [{
+					data: [{{ batch_result.summary.normal_count }}, {{ batch_result.summary.suspicious_count }}],
+					backgroundColor: ['#198754', '#dc3545'],
+					borderWidth: 0,
+				}],
+			},
+			options: {
+				plugins: { legend: { position: 'bottom' } }
+			},
+		});
+	}
+</script>
+{% endif %}
+{% endblock %}

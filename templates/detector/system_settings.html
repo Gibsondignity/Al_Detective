@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row g-3">
+	<div class="col-lg-6">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-header bg-white border-0 pt-4 pb-0">
+				<h6 class="fw-bold mb-0">System Configuration</h6>
+			</div>
+			<div class="card-body">
+				<p class="mb-2"><strong>System Title:</strong> AI-Based Network Intrusion Detection System</p>
+				<p class="mb-2"><strong>Current User:</strong> {{ request.user.username }}</p>
+				<p class="mb-2"><strong>User Role:</strong> <span class="badge text-bg-light border">{{ user_role }}</span></p>
+				<p class="mb-2"><strong>Project Mode:</strong> {{ prediction_mode }}</p>
+				<p class="mb-2"><strong>Dataset Folder:</strong> {{ dataset_folder_path }}</p>
+				<p class="mb-2"><strong>Dataset Folder Status:</strong> {% if dataset_folder_exists %}<span class="badge text-bg-success">Available</span>{% else %}<span class="badge text-bg-warning text-dark">Missing</span>{% endif %}</p>
+				<p class="mb-2"><strong>Database Status:</strong> <span class="badge text-bg-success">{{ database_status }}</span></p>
+				<p class="mb-0"><strong>Reports Availability:</strong> {% if reports_available %}<span class="badge text-bg-success">Available</span>{% else %}<span class="badge text-bg-secondary">No Records Yet</span>{% endif %}</p>
+			</div>
+		</div>
+	</div>
+	<div class="col-lg-6">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-header bg-white border-0 pt-4 pb-0">
+				<h6 class="fw-bold mb-0">Model and Artifact Status</h6>
+			</div>
+			<div class="card-body">
+				{% if active_model %}
+				<p class="mb-2"><strong>Model:</strong> {{ active_model.name }}</p>
+				<p class="mb-2"><strong>Algorithm:</strong> {{ active_model.algorithm }}</p>
+				<p class="mb-2"><strong>Status:</strong> <span class="badge text-bg-success">{{ active_model.status|title }}</span></p>
+				<p class="mb-2"><strong>Model File:</strong> {{ active_model.model_file.name|default:'-' }}</p>
+				<p class="mb-2"><strong>Model File Status:</strong> {% if artifact_status.model_file_exists %}<span class="badge text-bg-success">Available</span>{% else %}<span class="badge text-bg-danger">Missing</span>{% endif %}</p>
+				<p class="mb-2"><strong>Preprocessor Status:</strong> {% if artifact_status.preprocessor_exists %}<span class="badge text-bg-success">Available</span>{% else %}<span class="badge text-bg-danger">Missing</span>{% endif %}</p>
+				<p class="mb-0"><strong>Trained At:</strong> {{ active_model.trained_at|date:'Y-m-d H:i' }}</p>
+				{% else %}
+				<p class="text-secondary mb-2">No active model selected yet. Train models to activate the best model automatically.</p>
+				<p class="mb-0"><a href="{% url 'train_models' %}" class="btn btn-sm btn-outline-primary">Go to Train Models</a></p>
+				{% endif %}
+			</div>
+		</div>
+	</div>
+	<div class="col-lg-6">
+		<div class="card border-0 shadow-sm h-100">
+			<div class="card-header bg-white border-0 pt-4 pb-0">
+				<h6 class="fw-bold mb-0">Prepared Dataset Status</h6>
+			</div>
+			<div class="card-body">
+				{% if prepared_summary %}
+				<p class="mb-2"><strong>Rows:</strong> {{ prepared_summary.rows }}</p>
+				<p class="mb-2"><strong>Features:</strong> {{ prepared_summary.features }}</p>
+				<p class="mb-2"><strong>Normal:</strong> <span class="text-success">{{ prepared_summary.normal_count }}</span></p>
+				<p class="mb-2"><strong>Suspicious:</strong> <span class="text-danger">{{ prepared_summary.suspicious_count }}</span></p>
+				<p class="mb-2"><strong>Prepared At:</strong> {{ prepared_summary.prepared_at_dt|date:'Y-m-d H:i'|default:prepared_summary.prepared_at }}</p>
+				<p class="mb-0"><strong>Status:</strong> <span class="badge text-bg-success">Available</span></p>
+				{% else %}
+				<p class="text-secondary mb-2">Prepared dataset summary is not available yet.</p>
+				<p class="mb-0"><span class="badge text-bg-warning text-dark">Missing</span></p>
+				{% endif %}
+			</div>
+		</div>
+	</div>
+	<div class="col-lg-12">
+		<div class="card border-0 shadow-sm">
+			<div class="card-header bg-white border-0 pt-4 pb-0">
+				<h6 class="fw-bold mb-0">Prediction Runtime Status</h6>
+			</div>
+			<div class="card-body">
+				<div class="row g-3">
+					<div class="col-md-3"><p class="mb-1 text-secondary">Total Predictions</p><h6 class="fw-bold mb-0">{{ total_predictions }}</h6></div>
+					<div class="col-md-3"><p class="mb-1 text-secondary">Latest Prediction</p><h6 class="fw-bold mb-0">{{ latest_prediction.created_at|date:'Y-m-d H:i'|default:'-' }}</h6></div>
+					<div class="col-md-3"><p class="mb-1 text-secondary">Trained Models</p><h6 class="fw-bold mb-0">{{ trained_model_count }}</h6></div>
+					<div class="col-md-3"><p class="mb-1 text-secondary">Prediction Mode</p><h6 class="fw-bold mb-0">{{ prediction_mode }}</h6></div>
+				</div>
+			</div>
+		</div>
+	</div>
+	{% if request.user.is_staff %}
+	<div class="col-lg-12">
+		<div class="card border-0 shadow-sm">
+			<div class="card-header bg-white border-0 pt-4 pb-0">
+				<h6 class="fw-bold mb-0">Defense Demo Checklist</h6>
+			</div>
+			<div class="card-body">
+				<div class="row g-2">
+					{% for item in demo_checklist %}
+					<div class="col-md-6 col-lg-4">
+						<div class="d-flex justify-content-between align-items-center border rounded p-2 bg-light-subtle">
+							<span>{{ item.label }}</span>
+							{% if item.ready %}
+							<span class="badge text-bg-success"><i class="bi bi-check-circle"></i></span>
+							{% else %}
+							<span class="badge text-bg-warning text-dark"><i class="bi bi-exclamation-circle"></i></span>
+							{% endif %}
+						</div>
+					</div>
+					{% endfor %}
+				</div>
+			</div>
+		</div>
+	</div>
+	{% endif %}
+	<div class="col-lg-12">
+		<div class="alert alert-secondary border-0 mb-0">
+			<strong>Scope Note:</strong> This project is dataset-based intrusion detection. It does not capture live packets and does not automatically block attackers.
+		</div>
+	</div>
+</div>
+{% endblock %}

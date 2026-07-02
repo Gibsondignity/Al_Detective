@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="card border-0 shadow-sm mb-4">
+	<div class="card-body">
+		<h5 class="fw-bold mb-3">Detection History</h5>
+		<form method="get" class="row g-3">
+			<div class="col-md-3">
+				<label class="form-label">Search</label>
+				<input type="text" class="form-control" name="q" value="{{ search_query }}" placeholder="User, model, summary...">
+			</div>
+			<div class="col-md-3">
+				<label class="form-label">Label</label>
+				<select class="form-select" name="label">
+					<option value="" {% if not label_filter %}selected{% endif %}>All</option>
+					<option value="Normal" {% if label_filter == 'Normal' %}selected{% endif %}>Normal</option>
+					<option value="Suspicious" {% if label_filter == 'Suspicious' %}selected{% endif %}>Suspicious / Attack</option>
+				</select>
+			</div>
+			<div class="col-md-2">
+				<label class="form-label">Date</label>
+				<input type="date" class="form-control" name="date" value="{{ date_filter }}">
+			</div>
+			<div class="col-md-2">
+				<label class="form-label">Model</label>
+				<select class="form-select" name="model">
+					<option value="">All Models</option>
+					{% for model in models %}
+					<option value="{{ model.id }}" {% if model_filter == model.id|stringformat:'s' %}selected{% endif %}>{{ model.name }}</option>
+					{% endfor %}
+				</select>
+			</div>
+			{% if request.user.is_staff %}
+			<div class="col-md-3">
+				<label class="form-label">User</label>
+				<select class="form-select" name="user">
+					<option value="">All Users</option>
+					{% for item in users %}
+					<option value="{{ item.user__id }}" {% if user_filter == item.user__id|stringformat:'s' %}selected{% endif %}>{{ item.user__username }}</option>
+					{% endfor %}
+				</select>
+			</div>
+			{% endif %}
+			<div class="col-12">
+				<button type="submit" class="btn btn-primary">Apply Filters</button>
+				<a href="{% url 'detection_history' %}" class="btn btn-outline-secondary">Clear</a>
+			</div>
+		</form>
+	</div>
+</div>
+
+<div class="row g-3 mb-4">
+	<div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><p class="text-secondary mb-1">Total Predictions</p><h4 class="fw-bold mb-0">{{ total_predictions }}</h4></div></div></div>
+	<div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><p class="text-secondary mb-1">Normal</p><h4 class="fw-bold text-success mb-0">{{ normal_predictions }}</h4></div></div></div>
+	<div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><p class="text-secondary mb-1">Suspicious</p><h4 class="fw-bold text-danger mb-0">{{ suspicious_predictions }}</h4></div></div></div>
+	<div class="col-md-3"><div class="card border-0 shadow-sm"><div class="card-body"><p class="text-secondary mb-1">Last Prediction</p><h6 class="fw-bold mb-0">{{ last_prediction.created_at|date:'Y-m-d H:i'|default:'-' }}</h6></div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+	<div class="col-lg-5">
+		<div class="card border-0 shadow-sm">
+			<div class="card-header bg-white border-0 pt-4 pb-0"><h6 class="fw-bold mb-0">Normal vs Suspicious</h6></div>
+			<div class="card-body"><canvas id="historyDoughnut" height="220"></canvas></div>
+		</div>
+	</div>
+	<div class="col-lg-7">
+		<div class="card border-0 shadow-sm">
+			<div class="card-header bg-white border-0 pt-4 pb-0"><h6 class="fw-bold mb-0">Predictions Over Time</h6></div>
+			<div class="card-body"><canvas id="historyTrend" height="220"></canvas></div>
+		</div>
+	</div>
+</div>
+
+<div class="card border-0 shadow-sm">
+	<div class="card-body">
+		<div class="table-responsive">
+			<table class="table align-middle">
+				<thead>
+					<tr>
+						<th>Date/Time</th>
+						<th>User</th>
+						<th>Model</th>
+						<th>Label</th>
+						<th>Confidence</th>
+						<th>Input Summary</th>
+						<th>Action</th>
+						<th>Details</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for row in rows %}
+					<tr>
+						<td>{{ row.prediction.created_at|date:'Y-m-d H:i:s' }}</td>
+						<td>{{ row.prediction.user.username }}</td>
+						<td>{{ row.prediction.model.name|default:'N/A' }}</td>
+						<td>
+							{% if row.prediction.predicted_label == 'Normal' %}
+							<span class="badge text-bg-success">Normal</span>
+							{% else %}
+							<span class="badge text-bg-danger">Suspicious / Attack</span>
+							{% endif %}
+						</td>
+						<td>{% if row.prediction.confidence_score %}{{ row.prediction.confidence_score|floatformat:2 }}%{% else %}-{% endif %}</td>
+						<td class="text-break"><small>{{ row.prediction.input_summary|truncatechars:120 }}</small></td>
+						<td>{{ row.history.action|default:'Prediction recorded' }}</td>
+						<td><a class="btn btn-sm btn-outline-primary" href="{% url 'prediction_detail' row.prediction.id %}">View Details</a></td>
+					</tr>
+					{% empty %}
+					<tr>
+						<td colspan="8" class="text-center py-4 text-secondary">No prediction history found for the selected filters.</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</div>
+</div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<div class="d-flex justify-content-between align-items-center mt-3">
+	<small class="text-secondary">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</small>
+	<nav>
+		<ul class="pagination pagination-sm mb-0">
+			{% if page_obj.has_previous %}
+			<li class="page-item"><a class="page-link" href="?q={{ search_query|urlencode }}&label={{ label_filter|urlencode }}&date={{ date_filter|urlencode }}&model={{ model_filter|urlencode }}&user={{ user_filter|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a></li>
+			{% else %}
+			<li class="page-item disabled"><span class="page-link">Previous</span></li>
+			{% endif %}
+
+			<li class="page-item disabled"><span class="page-link">{{ page_obj.number }}</span></li>
+
+			{% if page_obj.has_next %}
+			<li class="page-item"><a class="page-link" href="?q={{ search_query|urlencode }}&label={{ label_filter|urlencode }}&date={{ date_filter|urlencode }}&model={{ model_filter|urlencode }}&user={{ user_filter|urlencode }}&page={{ page_obj.next_page_number }}">Next</a></li>
+			{% else %}
+			<li class="page-item disabled"><span class="page-link">Next</span></li>
+			{% endif %}
+		</ul>
+	</nav>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+	const historyDoughnut = document.getElementById('historyDoughnut');
+	if (historyDoughnut) {
+		new Chart(historyDoughnut, {
+			type: 'doughnut',
+			data: {
+				labels: ['Normal', 'Suspicious / Attack'],
+				datasets: [{
+					data: [{{ normal_predictions }}, {{ suspicious_predictions }}],
+					backgroundColor: ['#198754', '#dc3545'],
+					borderWidth: 0,
+				}],
+			},
+			options: { plugins: { legend: { position: 'bottom' } } },
+		});
+	}
+
+	const historyTrend = document.getElementById('historyTrend');
+	if (historyTrend) {
+		new Chart(historyTrend, {
+			type: 'line',
+			data: {
+				labels: [{% for label in trend_labels %}'{{ label }}'{% if not forloop.last %}, {% endif %}{% endfor %}],
+				datasets: [{
+					label: 'Predictions',
+					data: [{% for v in trend_counts %}{{ v }}{% if not forloop.last %}, {% endif %}{% endfor %}],
+					borderColor: '#0d6efd',
+					backgroundColor: 'rgba(13, 110, 253, 0.2)',
+					fill: true,
+					tension: 0.25,
+				}],
+			},
+			options: { scales: { y: { beginAtZero: true } } },
+		});
+	}
+</script>
+{% endblock %}
