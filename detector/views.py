@@ -963,6 +963,83 @@ def reports_export_datasets(request):
 @login_required
 @user_passes_test(lambda user: user.is_staff)
 def user_management(request):
+	if request.method == 'POST':
+		action = request.POST.get('action', '').strip()
+
+		if action == 'add':
+			username = request.POST.get('username', '').strip()
+			email = request.POST.get('email', '').strip()
+			first_name = request.POST.get('first_name', '').strip()
+			last_name = request.POST.get('last_name', '').strip()
+			password = request.POST.get('password', '')
+			is_staff = request.POST.get('is_staff') == 'on'
+			is_active = request.POST.get('is_active') == 'on'
+
+			if not username or not password:
+				messages.error(request, 'Username and password are required to create a user.')
+			elif User.objects.filter(username__iexact=username).exists():
+				messages.error(request, 'A user with this username already exists.')
+			else:
+				User.objects.create_user(
+					username=username,
+					email=email,
+					password=password,
+					first_name=first_name,
+					last_name=last_name,
+					is_staff=is_staff,
+					is_active=is_active,
+				)
+				messages.success(request, f'User "{username}" was created successfully.')
+
+		elif action == 'edit':
+			user_id = request.POST.get('user_id', '').strip()
+			target_user = User.objects.filter(id=user_id).first()
+
+			if not target_user:
+				messages.error(request, 'Selected user could not be found.')
+			else:
+				username = request.POST.get('username', '').strip()
+				email = request.POST.get('email', '').strip()
+				first_name = request.POST.get('first_name', '').strip()
+				last_name = request.POST.get('last_name', '').strip()
+				password = request.POST.get('password', '')
+				is_staff = request.POST.get('is_staff') == 'on'
+				is_active = request.POST.get('is_active') == 'on'
+
+				if not username:
+					messages.error(request, 'Username cannot be empty.')
+				elif User.objects.exclude(id=target_user.id).filter(username__iexact=username).exists():
+					messages.error(request, 'Another user already uses this username.')
+				else:
+					target_user.username = username
+					target_user.email = email
+					target_user.first_name = first_name
+					target_user.last_name = last_name
+					target_user.is_staff = is_staff
+					target_user.is_active = is_active
+					if password:
+						target_user.set_password(password)
+					target_user.save()
+					messages.success(request, f'User "{target_user.username}" was updated successfully.')
+
+		elif action == 'delete':
+			user_id = request.POST.get('user_id', '').strip()
+			target_user = User.objects.filter(id=user_id).first()
+
+			if not target_user:
+				messages.error(request, 'Selected user could not be found.')
+			elif target_user.id == request.user.id:
+				messages.error(request, 'You cannot delete your own account while logged in.')
+			else:
+				deleted_username = target_user.username
+				target_user.delete()
+				messages.success(request, f'User "{deleted_username}" was deleted successfully.')
+
+		else:
+			messages.error(request, 'Unsupported user management action requested.')
+
+		return redirect('user_management')
+
 	users = User.objects.order_by('username')
 
 	context = {
